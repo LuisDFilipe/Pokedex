@@ -111,6 +111,29 @@ const getSpriteUrl = (form: PokemonForm, isShiny: boolean) => {
     ?? ''
 }
 
+const preloadEncounterSprites = async () => {
+  const spriteUrls = new Set(
+    encounterForms.value.flatMap(({ form }) => [
+      getSpriteUrl(form, false),
+      getSpriteUrl(form, true),
+    ]).filter(Boolean),
+  )
+
+  const results = await Promise.allSettled(
+    [...spriteUrls].map((url) => new Promise<void>((resolve, reject) => {
+      const image = new Image()
+      image.onload = () => resolve()
+      image.onerror = () => reject(new Error(`Unable to preload sprite: ${url}`))
+      image.src = url
+    })),
+  )
+  const failedUrls = [...spriteUrls].filter((_, index) => results[index]?.status === 'rejected')
+
+  if (failedUrls.length > 0) {
+    console.warn('Some encounter sprites could not be preloaded.', failedUrls)
+  }
+}
+
 const currentSprite = computed(() => {
   if (!currentForm.value) return ''
   return getSpriteUrl(currentForm.value, currentIsShiny.value)
@@ -281,6 +304,7 @@ onMounted(async () => {
     allCollections.value = readCollections()
     ensureGameCollection()
     pokemonList.value = await loadPokedex()
+    await preloadEncounterSprites()
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Unable to load the game.'
   } finally {
