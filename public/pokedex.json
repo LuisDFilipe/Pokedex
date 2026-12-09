@@ -23527,7 +23527,7 @@
             "gender": null,
             "region": null,
             "form": "zen",
-            "boxable": false,
+            "boxable": true,
             "evolutions": [
               {
                 "stage": 1,
@@ -23571,7 +23571,7 @@
             "gender": null,
             "region": "galar",
             "form": "galarian-zen",
-            "boxable": false,
+            "boxable": true,
             "evolutions": [
               {
                 "stage": 1,
