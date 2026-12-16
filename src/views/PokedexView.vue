@@ -1,10 +1,8 @@
 ﻿<script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
-  createSyncPayload,
   defaultCollectionFilters,
   loadPokedex,
-  parseSyncPayload,
   readCollections,
   readSettings,
   writeCollections,
@@ -62,10 +60,6 @@ const excludedTags = ref<string[]>([])
 const showUntaggedOnly = ref(false)
 const tagSearchQuery = ref('')
 const tagDraft = ref('')
-
-const importFile = ref<HTMLInputElement | null>(null)
-const syncMessage = ref('')
-const syncMessageType = ref<'success' | 'error' | ''>('')
 
 const speciesActiveFormId = ref<Record<string, string>>({})
 
@@ -944,90 +938,6 @@ const clearFilters = () => {
   applyCollectionFilters(defaultCollectionFilters)
 }
 
-const setSyncMessage = (message: string, type: 'success' | 'error') => {
-  syncMessage.value = message
-  syncMessageType.value = type
-}
-
-const exportCollection = () => {
-  saveCollectionSnapshot(activeCollectionId.value)
-
-  const payload = createSyncPayload(allCollections.value, getCurrentSettings())
-
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  const dateStamp = new Date().toISOString().slice(0, 10)
-
-  link.href = url
-  link.download = `pokedex-sync-${dateStamp}.json`
-  link.click()
-  URL.revokeObjectURL(url)
-
-  setSyncMessage('Sync file downloaded. Import it on your other device to restore your collections.', 'success')
-}
-
-const importCollection = () => {
-  importFile.value?.click()
-}
-
-const handleFileImport = async (event: Event) => {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-
-  if (!file) {
-    return
-  }
-
-  try {
-    const rawValue = await file.text()
-    const payload = parseSyncPayload(rawValue)
-    const importedCollections = payload.collections.length
-      ? payload.collections
-      : [
-          {
-            id: payload.settings.activeCollectionId,
-            name: 'Main Collection',
-            state: payload.collection ?? { normal: [], shiny: [], tags: {} },
-            filters: defaultCollectionFilters,
-          },
-        ]
-    const active = importedCollections.find((collection) => collection.id === payload.settings.activeCollectionId)
-      ?? importedCollections[0]
-
-    isLoadingCollections = true
-    allCollections.value = importedCollections
-
-    if (active) {
-      activeCollectionId.value = active.id
-      loadCollectionSnapshot(active.id)
-      applySettings({
-        ...payload.settings,
-        activeCollectionId: active.id,
-      })
-    } else {
-      applyCollectionFilters(defaultCollectionFilters)
-      collectedNormal.value = []
-      collectedShiny.value = []
-      pokemonTags.value = {}
-    }
-    page.value = 1
-    pageDraft.value = 1
-
-    isLoadingCollections = false
-    saveCollections()
-    saveSettings()
-
-    setSyncMessage(`Imported ${importedCollections.length} collection${importedCollections.length === 1 ? '' : 's'} from ${new Date(payload.exportedAt).toLocaleString()}.`, 'success')
-  } catch (err) {
-    isLoadingCollections = false
-    const message = err instanceof Error ? err.message : 'Failed to import sync file.'
-    setSyncMessage(message, 'error')
-  } finally {
-    input.value = ''
-  }
-}
-
 const handleKeyDown = (event: KeyboardEvent) => {
   if (event.key === 'Escape' && selectedPokemon.value) {
     closeDetail()
@@ -1549,24 +1459,6 @@ watch(selectedPokemon, (newVal) => {
             <p v-else class="sync-copy">Add tags from a Pokemon detail view to filter by them here.</p>
           </div>
 
-          <div class="filter-section">
-            <h3>Sync Between Devices</h3>
-            <p class="sync-copy">
-              Export your collection and filters as a sync file, then import that file on another device.
-            </p>
-            <div class="sync-actions">
-              <button type="button" class="btn-export" @click="exportCollection">Export File</button>
-              <button type="button" class="btn-import" @click="importCollection">Import File</button>
-            </div>
-            <input
-              ref="importFile"
-              type="file"
-              accept="application/json"
-              class="sync-input"
-              @change="handleFileImport"
-            />
-            <p v-if="syncMessage" class="sync-message" :class="syncMessageType">{{ syncMessage }}</p>
-          </div>
         </div>
 
         <div class="filter-footer">
@@ -1782,9 +1674,6 @@ watch(selectedPokemon, (newVal) => {
     width: 100%;
   }
 
-  .sync-actions {
-    grid-template-columns: 1fr;
-  }
 }
 
 .page-size-selector select option {
@@ -2643,32 +2532,6 @@ watch(selectedPokemon, (newVal) => {
   line-height: 1.5;
 }
 
-.sync-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.sync-input {
-  display: none;
-}
-
-.sync-message {
-  border-radius: 10px;
-  padding: 10px 12px;
-  font-size: 0.92rem;
-}
-
-.sync-message.success {
-  background: rgba(122, 199, 76, 0.12);
-  color: #bde7a6;
-}
-
-.sync-message.error {
-  background: rgba(255, 107, 107, 0.12);
-  color: #ffb3b3;
-}
-
 .filter-options {
   display: grid;
   gap: 10px;
@@ -2836,37 +2699,6 @@ watch(selectedPokemon, (newVal) => {
 
 .btn-close:hover {
   background: #ff5757;
-}
-
-.btn-export,
-.btn-import {
-  padding: 10px 18px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 0.95rem;
-  transition: background 0.2s ease;
-}
-
-.btn-export {
-  background: #0066ff84;
-  color: white;
-  flex: 1;
-  border: 1px white;
-}
-
-.btn-export:hover {
-  background: #0066ff94;
-}
-
-.btn-import {
-  background: #00ff6a84;
-  color: white;
-  flex: 1;
-  border: 1px white;
-}
-
-.btn-import:hover {
-  background: #00ff6a94;
 }
 
 /* Sprite transition styles */

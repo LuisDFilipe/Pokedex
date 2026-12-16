@@ -1,4 +1,11 @@
 <script setup lang="ts">
+import { ref } from 'vue'
+import { createGlobalBackup, parseBackup, restoreBackup } from '@/lib/backup'
+
+const backupFile = ref<HTMLInputElement | null>(null)
+const backupMessage = ref('')
+const backupMessageType = ref<'success' | 'error' | ''>('')
+
 const quickLinks = [
   {
     title: 'Open the Pokedex',
@@ -15,17 +22,64 @@ const quickLinks = [
     copy: 'Create and manage individual hunts, track resets and keep your progress organized.',
     to: '/hunts',
   },
-  {
-    title: 'Check your stats',
-    copy: 'See completion by generation, type coverage, and the next missing forms worth hunting.',
-    to: '/stats',
-  },
+  //{
+  //  title: 'Check your stats',
+  //  copy: 'See completion by generation, type coverage, and the next missing forms worth hunting.',
+  //  to: '/stats',
+  //},
   //{
   //  title: 'Read the project notes',
   //  copy: 'Get the current scope, release info, and the roadmap for the next pass.',
   //  to: '/about',
   //}
 ]
+
+const exportBackup = () => {
+  try {
+    const payload = createGlobalBackup()
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `pokedex-backup-${new Date().toISOString().slice(0, 10)}.json`
+    link.click()
+    URL.revokeObjectURL(url)
+    backupMessage.value = 'Global backup downloaded.'
+    backupMessageType.value = 'success'
+  } catch (error) {
+    backupMessage.value = `Unable to export backup: ${error instanceof Error ? error.message : String(error)}`
+    backupMessageType.value = 'error'
+  }
+}
+
+const importBackup = () => backupFile.value?.click()
+
+const handleBackupImport = async (event: Event) => {
+  const input = event.currentTarget
+  if (!(input instanceof HTMLInputElement)) return
+
+  const file = input.files?.item(0)
+  if (!file) return
+
+  try {
+    const payload = parseBackup(await file.text())
+    const scope = payload.pokedex && payload.hunts
+      ? 'your Pokédex, game, and hunts data'
+      : payload.pokedex
+        ? 'your Pokédex and game data'
+        : 'your hunts'
+    if (!window.confirm(`Replace ${scope} with the data in this backup?`)) return
+
+    restoreBackup(payload)
+    backupMessage.value = `Imported backup from ${new Date(payload.exportedAt).toLocaleString()}.`
+    backupMessageType.value = 'success'
+  } catch (error) {
+    backupMessage.value = `Unable to import backup: ${error instanceof Error ? error.message : String(error)}`
+    backupMessageType.value = 'error'
+  } finally {
+    input.value = ''
+  }
+}
 </script>
 
 <template>
@@ -34,6 +88,28 @@ const quickLinks = [
       <p class="eyebrow">Trainer dashboard</p>
       <h2>Build your collection</h2>
     </div>
+
+    <section class="backup-panel">
+      <div class="backup-copy">
+        <h3>Back up your progress</h3>
+        <p>Save or restore your Pokédex collections, game progress, and hunts in one file.</p>
+        <p class="backup-note">Importing replaces the data included in the backup.</p>
+      </div>
+      <div class="backup-actions">
+        <button type="button" class="backup-button export" @click="exportBackup">Export all data</button>
+        <button type="button" class="backup-button import" @click="importBackup">Import backup</button>
+        <input
+          ref="backupFile"
+          class="backup-input"
+          type="file"
+          accept="application/json,.json"
+          @change="handleBackupImport"
+        >
+      </div>
+      <p v-if="backupMessage" class="backup-message" :class="backupMessageType" role="status">
+        {{ backupMessage }}
+      </p>
+    </section>
 
     <div class="link-grid">
       <router-link v-for="link in quickLinks" :key="link.title" :to="link.to" class="link-card">
@@ -107,6 +183,84 @@ const quickLinks = [
   font-size: clamp(2rem, 4vw, 3.1rem);
   font-weight: 800;
   /*max-width: 14ch;*/
+}
+
+.backup-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.backup-copy {
+  display: grid;
+  gap: 7px;
+}
+
+.backup-copy h3,
+.backup-copy p,
+.backup-message {
+  margin: 0;
+}
+
+.backup-copy h3 {
+  font-size: 1.1rem;
+}
+
+.backup-copy p,
+.backup-note {
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.backup-copy .backup-note {
+  font-size: 0.88rem;
+}
+
+.backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.backup-button {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.backup-button.export {
+  background: rgba(122, 199, 76, 0.16);
+}
+
+.backup-button.import {
+  background: rgba(99, 144, 240, 0.18);
+}
+
+.backup-input {
+  display: none;
+}
+
+.backup-message {
+  flex-basis: 100%;
+  font-size: 0.92rem;
+}
+
+.backup-message.success {
+  color: #bde7a6;
+}
+
+.backup-message.error {
+  color: #ffb3b3;
 }
 
 .hero-copy {

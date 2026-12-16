@@ -1,31 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { loadPokedex } from '@/lib/pokedex'
+import { HUNTS_STORAGE_KEY, isHunt } from '@/lib/hunts'
+import type { Hunt } from '@/lib/hunts'
 import type { PokemonEntry, PokemonForm } from '@/types/pokedex'
 
-interface Hunt {
-  id: string
-  target: string
-  sprite?: string | null
-  resets: number
-  createdAt: string
-  updatedAt?: string
-  sortOrder?: number
-  dailyResets?: Record<string, number>
-  odds?: number
-  incrementBy?: number
-  completed?: boolean
-  completedAt?: string
-}
-
-const STORAGE_KEY = 'pokedex-hunts'
 const DEFAULT_ODDS = 4096
 const NO_SPRITE = '__no_sprite__'
 const getLocalDateKey = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
 const hunts = ref<Hunt[]>([])
-const importFile = ref<HTMLInputElement | null>(null)
 const pokemonEntries = ref<PokemonEntry[]>([])
 const spritesByHuntName = ref<Record<string, string>>({})
 const todayKey = ref(getLocalDateKey(new Date()))
@@ -115,62 +100,6 @@ type DocumentPictureInPictureApi = {
 const formatNumber = (value: number, maximumFractionDigits?: number) =>
   value.toLocaleString('fr-FR', maximumFractionDigits === undefined ? undefined : { maximumFractionDigits })
 
-const exportHunts = () => {
-  const payload = {
-    exportedAt: new Date().toISOString(),
-    hunts: hunts.value,
-  }
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  const dateStamp = getLocalDateKey(new Date())
-
-  link.href = url
-  link.download = `pokedex-hunts-${dateStamp}.json`
-  link.click()
-  URL.revokeObjectURL(url)
-}
-
-const importHunts = () => importFile.value?.click()
-
-const handleHuntsImport = async (event: Event) => {
-  const input = event.currentTarget
-  if (!(input instanceof HTMLInputElement)) return
-
-  const file = input.files?.item(0)
-  if (!file) return
-
-  try {
-    const parsed: unknown = JSON.parse(await file.text())
-    if (
-      typeof parsed !== 'object'
-      || parsed === null
-      || !('exportedAt' in parsed)
-      || typeof parsed.exportedAt !== 'string'
-      || !('hunts' in parsed)
-      || !Array.isArray(parsed.hunts)
-      || !parsed.hunts.every(isHunt)
-    ) {
-      throw new Error('The selected file is not a valid hunt export.')
-    }
-
-    const importedHunts = parsed.hunts
-    if (new Set(importedHunts.map((hunt) => hunt.id)).size !== importedHunts.length) {
-      throw new Error('The hunt export contains duplicate hunt IDs.')
-    }
-    if (!window.confirm(`Replace your current hunts with ${importedHunts.length} imported hunts?`)) return
-
-    if (saveHunts(importedHunts)) {
-      editingHuntId.value = null
-      oddsDraft.value = { target: '', sprite: '', odds: '', resets: '', incrementBy: '', startDate: '' }
-    }
-  } catch (err) {
-    error.value = `Unable to import hunts: ${err instanceof Error ? err.message : String(err)}`
-  } finally {
-    input.value = ''
-  }
-}
-
 const getEncountersBeforeToday = (hunt: Hunt) => {
   const startedAt = new Date(hunt.createdAt)
   if (Number.isNaN(startedAt.getTime())) return []
@@ -206,38 +135,6 @@ const sortedHunts = computed(() =>
     : [...hunts.value].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
 )
 
-const isHunt = (value: unknown): value is Hunt =>
-  typeof value === 'object'
-  && value !== null
-  && 'id' in value
-  && typeof value.id === 'string'
-  && 'target' in value
-  && typeof value.target === 'string'
-  && (!('sprite' in value) || typeof value.sprite === 'string' || value.sprite === null)
-  && 'resets' in value
-  && typeof value.resets === 'number'
-  && Number.isSafeInteger(value.resets)
-  && value.resets >= 0
-  && 'createdAt' in value
-  && typeof value.createdAt === 'string'
-  && (!('updatedAt' in value) || typeof value.updatedAt === 'string')
-  && (!('sortOrder' in value) || (typeof value.sortOrder === 'number' && Number.isSafeInteger(value.sortOrder)))
-  && (!('dailyResets' in value)
-    || (typeof value.dailyResets === 'object'
-      && value.dailyResets !== null
-      && !Array.isArray(value.dailyResets)
-      && Object.entries(value.dailyResets).every(([date, count]) =>
-        /^\d{4}-\d{2}-\d{2}$/.test(date)
-        && typeof count === 'number'
-        && Number.isSafeInteger(count)
-        && count >= 0)))
-  && (!('odds' in value)
-    || (typeof value.odds === 'number' && Number.isSafeInteger(value.odds) && value.odds > 0))
-  && (!('incrementBy' in value)
-    || (typeof value.incrementBy === 'number' && Number.isSafeInteger(value.incrementBy) && value.incrementBy > 0))
-  && (!('completed' in value) || typeof value.completed === 'boolean')
-  && (!('completedAt' in value) || typeof value.completedAt === 'string')
-
 const saveHunts = (updatedHunts: Hunt[]) => {
   const timestamp = new Date().toISOString()
   const huntsWithUpdateTimes = updatedHunts.map((hunt) => {
@@ -259,7 +156,7 @@ const saveHunts = (updatedHunts: Hunt[]) => {
   })
 
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(huntsWithUpdateTimes))
+    localStorage.setItem(HUNTS_STORAGE_KEY, JSON.stringify(huntsWithUpdateTimes))
     hunts.value = huntsWithUpdateTimes
     error.value = ''
     return true
@@ -599,7 +496,7 @@ onMounted(async () => {
   }, 60_000)
 
   try {
-    const storedValue = localStorage.getItem(STORAGE_KEY)
+    const storedValue = localStorage.getItem(HUNTS_STORAGE_KEY)
     if (storedValue) {
       const parsed: unknown = JSON.parse(storedValue)
       if (!Array.isArray(parsed) || !parsed.every(isHunt)) {
@@ -637,21 +534,6 @@ onUnmounted(() => {
       <div>
         <p class="eyebrow">Hunt tracker</p>
         <h2>Every reset brings you closer</h2>
-      </div>
-      <div class="hunt-data-actions">
-        <button v-if="hunts.length" type="button" class="export-hunts-button" @click="exportHunts">
-          Export hunts
-        </button>
-        <button type="button" class="import-hunts-button" @click="importHunts">
-          Import hunts
-        </button>
-        <input
-          ref="importFile"
-          class="import-hunts-input"
-          type="file"
-          accept="application/json,.json"
-          @change="handleHuntsImport"
-        >
       </div>
     </header>
 
@@ -1140,44 +1022,6 @@ onUnmounted(() => {
   margin: 8px 0;
   font-size: clamp(1.8rem, 3vw, 2.8rem);
   font-weight: 800;
-}
-
-.hunt-data-actions {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 8px;
-}
-
-.export-hunts-button,
-.import-hunts-button {
-  flex: 0 0 auto;
-  padding: 10px 16px;
-  border: 1px solid rgba(255, 207, 92, 0.45);
-  border-radius: 10px;
-  background: rgba(255, 207, 92, 0.1);
-  color: #ffcf5c;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.2s ease;
-}
-
-.import-hunts-button {
-  border-color: rgba(183, 216, 255, 0.45);
-  background: rgba(183, 216, 255, 0.1);
-  color: #b7d8ff;
-}
-
-.export-hunts-button:hover {
-  background: rgba(255, 207, 92, 0.18);
-}
-
-.import-hunts-button:hover {
-  background: rgba(183, 216, 255, 0.18);
-}
-
-.import-hunts-input {
-  display: none;
 }
 
 .started-date,
@@ -1993,14 +1837,6 @@ button:focus-visible {
     align-items: stretch;
     flex-direction: column;
     padding: 20px;
-  }
-
-  .hunt-data-actions {
-    width: 100%;
-  }
-
-  .hunt-data-actions button {
-    flex: 1;
   }
 
   .add-controls {
