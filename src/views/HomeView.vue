@@ -92,8 +92,8 @@ const handleBackupImport = async (event: Event) => {
     <section class="backup-panel">
       <div class="backup-copy">
         <h3>Back up your progress</h3>
-        <p>Save or restore your Pokédex collections, game progress, and hunts in one file.</p>
-        <p class="backup-note">Importing replaces the data included in the backup.</p>
+        <p>Save or restore your Pokédex collections, Game progress, and Hunts in one file.</p>
+        <p class="backup-note">Importing replaces the all data.</p>
       </div>
       <div class="backup-actions">
         <button type="button" class="backup-button export" @click="exportBackup">Export all data</button>

@@ -1,6 +1,6 @@
 {
   "name": "pokedex",
-  "version": "0.0.157",
+  "version": "0.0.159",
   "private": true,
   "type": "module",
   "scripts": {

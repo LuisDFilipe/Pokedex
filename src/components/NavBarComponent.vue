@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import HomeIcon from './icons/HomeIcon.vue'
 import PokedexIcon from './icons/PokedexIcon.vue'
-import StatsIcon from './icons/StatsIcon.vue'
 import AboutIcon from './icons/AboutIcon.vue'
 </script>
 
@@ -14,10 +13,6 @@ import AboutIcon from './icons/AboutIcon.vue'
       
       <router-link to="/pokedex" class="nav-item">
         <PokedexIcon /> Pokedex
-      </router-link>
-      
-      <router-link to="/stats" class="nav-item">
-        <StatsIcon /> Stats
       </router-link>
       
       <router-link to="/about" class="nav-item">

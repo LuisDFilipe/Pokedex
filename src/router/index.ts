@@ -22,7 +22,7 @@ const router = createRouter({
       component: PokedexView,
       meta: {
         title: 'Pokédex',
-        description: 'Track forms, filter the dex, and mark your collection.',
+        description: 'Track Pokémon, forms, use filters, and complete your collections.',
       },
     },
     {
@@ -31,7 +31,7 @@ const router = createRouter({
       component: () => import('../views/GameV2View.vue'),
       meta: {
         title: 'The Game',
-        description: 'Play some Pokémon.',
+        description: 'Catch some Pokémon.',
       },
     },
     {
@@ -58,7 +58,7 @@ const router = createRouter({
       component: () => import('../views/AboutView.vue'),
       meta: {
         title: 'About',
-        description: 'Project details, scope, and current release notes.',
+        description: 'Project details.',
       },
     },
   ],

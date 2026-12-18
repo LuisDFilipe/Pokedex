@@ -5,24 +5,19 @@ const appVersion = packageInfo.version
 
 const projectFacts = [
   { label: 'Current release', value: `v${appVersion}` },
-  { label: 'Built with', value: 'Vue 3 + TypeScript + Vite' },
-  { label: 'Focus', value: 'Collection tracking and Pokedex browsing' },
+  { label: 'Built with', value: 'Vue 3 + TypeScript + Vite + PWA' },
+  { label: 'Focus', value: 'Pokédex browsing and collection progress' },
 ]
 
-const nextSteps = [
-  'Add deeper species detail such as evolutions, weaknesses, and move context.',
-  'Grow the game prototype into a cleaner encounter and battle loop.',
-  'Keep tightening the collection workflow around progress tracking.',
-]
 </script>
 
 <template>
   <section class="about-view">
     <article class="about-card">
       <p class="eyebrow">Project overview</p>
-      <h2>The Pokedex Project</h2>
+      <h2>The Pokédex Project</h2>
       <p class="lead">
-        A personal Pokemon tracker built around form browsing, collection logging, and a growing set of trainer-facing tools.
+        A personal Pokémon tracker for browsing forms, logging normal and shiny collections, tracking hunts, and checking progress.
       </p>
 
       <div class="facts-grid">
@@ -35,15 +30,8 @@ const nextSteps = [
       <section class="about-section">
         <h3>What is already working</h3>
         <p>
-          The Pokedex view already handles filters, pagination, shiny tracking, and saved collection state. This release also adds a fuller stats dashboard so the collection data becomes more useful.
+          The Pokédex includes search, generation and form filters, pagination, evolution and type-matchup details, and separate normal and shiny tracking across named collections. Hunts tracks reset counts and odds, and the Game provides timed Pokémon encounters that can be added to a collection. Progress can be exported and restored from a single backup file, and the app is configured as an installable PWA.
         </p>
-      </section>
-
-      <section class="about-section">
-        <h3>What comes next</h3>
-        <ul>
-          <li v-for="item in nextSteps" :key="item">{{ item }}</li>
-        </ul>
       </section>
 
       <section class="about-section support-section">
